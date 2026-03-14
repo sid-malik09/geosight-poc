@@ -1,65 +1,99 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
+import BuildingPanel from '@/components/BuildingPanel';
+
+// Dynamic import for Map (uses window/document)
+const Map = dynamic(() => import('@/components/Map'), { ssr: false });
+
+interface Stats {
+  total_buildings: number;
+  high_confidence: number;
+  medium_confidence: number;
+  low_confidence: number;
+  average_score: number;
+  estimated_field_hours: number;
+}
 
 export default function Home() {
+  const [selectedBuildingId, setSelectedBuildingId] = useState<string | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+
+  useEffect(() => {
+    fetch('/api/conflate', { method: 'POST' })
+      .then((res) => res.json())
+      .then((data) => setStats(data.stats))
+      .catch(() => {});
+  }, []);
+
+  const handleBuildingClick = useCallback((id: string) => {
+    setSelectedBuildingId(id);
+  }, []);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-gray-100">
+      {/* Top Stats Bar */}
+      <header className="bg-white border-b border-gray-200 px-4 py-2 flex items-center justify-between flex-shrink-0 shadow-sm">
+        <div className="flex items-center gap-3">
+          <h1 className="text-lg font-bold text-gray-900">
+            GeoSight
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+          <span className="text-xs text-gray-400 hidden sm:inline">
+            Greater Kailash M Block Market, Delhi
+          </span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+
+        {stats && (
+          <div className="flex items-center gap-4 text-sm">
+            <span className="text-gray-500">
+              <strong className="text-gray-800">{stats.total_buildings}</strong> buildings
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+              <span className="text-gray-600">{stats.high_confidence}</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+              <span className="text-gray-600">{stats.medium_confidence}</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
+              <span className="text-gray-600">{stats.low_confidence}</span>
+            </div>
+            <span className="hidden md:inline text-gray-400 border-l border-gray-200 pl-4">
+              Est. field time:{' '}
+              <strong className="text-gray-600">{stats.estimated_field_hours}h</strong>
+            </span>
+          </div>
+        )}
+      </header>
+
+      {/* Map + Panel */}
+      <div className="flex-1 flex overflow-hidden relative">
+        {/* Map */}
+        <div
+          className={`flex-1 transition-all duration-300 ${
+            selectedBuildingId ? 'md:mr-[380px]' : ''
+          }`}
+        >
+          <Map
+            onBuildingClick={handleBuildingClick}
+            selectedBuildingId={selectedBuildingId}
+          />
+        </div>
+
+        {/* Side Panel */}
+        {selectedBuildingId && (
+          <div className="absolute md:relative right-0 top-0 bottom-0 w-full md:w-[380px] bg-white border-l border-gray-200 shadow-lg z-10">
+            <BuildingPanel
+              key={selectedBuildingId}
+              buildingId={selectedBuildingId}
+              onClose={() => setSelectedBuildingId(null)}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
